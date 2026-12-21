@@ -274,8 +274,21 @@ $("undo").onclick=()=>{undoFn&&undoFn();undoFn=null;$("toast").classList.remove(
 function store(t){$("store").textContent=t}
 
 /* ---------- render ---------- */
+// 州・地域のまとめ方を変えた国（スペインなど）の古い記録を、新しい州・地域へ移す
+let MIG=null;
+function migrate(){
+  if(!MIG) return;
+  const v={}; let n=0;
+  for(const k of Object.keys(S)){ const nk=MIG[k]; if(!nk) continue;
+    const val=Math.max(S[k],S[nk]||0); delete S[k]; S[nk]=val; n++;
+    if(fb.uid){v[k]=fb.F.deleteField(); v[nk]=val} }
+  if(!n) return;
+  if(fb.uid) fb.F.setDoc(fb.ref,{v,t:fb.F.serverTimestamp()},{merge:true}).catch(()=>{});
+  else try{localStorage.setItem(lsKey,JSON.stringify(S))}catch(e){}
+}
 function paint(){
   if(!D) return;
+  migrate();
   for(const p of document.querySelectorAll("path.a")){
     const s=S[p.dataset.k]||0; p.classList.toggle("s1",s==1); p.classList.toggle("s2",s==2);
   }
@@ -364,6 +377,7 @@ addEventListener("hashchange",route);route();
 
 /* ---------- load ---------- */
 S=readLocal(); M=readLocalM();
+fetch("regions/migrate.json").then(r=>r.json()).then(x=>{MIG=x;D&&paint()}).catch(()=>{});
 fetch("regions/index.json").then(r=>r.json()).then(x=>{RIDX=x;D&&paint()}).catch(()=>{});
 fetch("data.json").then(r=>r.json()).then(d=>{
   d.nm={};d.list.forEach(c=>d.nm[c[0]]=c[1]);D=d;buildMaps();paint();
