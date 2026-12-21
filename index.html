@@ -133,6 +133,10 @@ footer{color:var(--mut);font-size:13px;padding:24px 0 40px;border-top:1px solid 
 
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo">元に戻す</button></div>
 
+<script>
+// LINEのアプリ内ブラウザで開かれたら、外部ブラウザ（Safari/Chrome）で開き直す
+(function(){var u=navigator.userAgent;if(/ Line\//i.test(u)&&!/openExternalBrowser=1/.test(location.search)){var q=location.search?location.search+"&":"?";location.replace(location.pathname+q+"openExternalBrowser=1"+location.hash)}})();
+</script>
 <script src="firebase-config.js?v=3"></script>
 <script>
 {
@@ -284,11 +288,14 @@ async function initFirebase(){
   let db; try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){db=F.getFirestore(app)}
   fb.F=F;
   const L=$("login"),O=$("logout"),av=$("avatar"),un=$("uname");
+  const inApp=/ Line\/|FBAN|FBAV|Instagram|Twitter|MicroMessenger|KAKAOTALK|; wv\)/i.test(navigator.userAgent);
   L.onclick=async()=>{
+    if(inApp){toast("アプリ内のブラウザではログインできません。SafariかChromeで開いてください。");store("LINEなどのアプリ内ブラウザではGoogleログインが使えません。右下や右上のメニューから「Safariで開く」「ブラウザで開く」を選んでください。");return}
     const p=new Au.GoogleAuthProvider();
     try{await Au.signInWithPopup(auth,p)}
     catch(e){
-      if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/cancelled-popup-request"].includes(e.code)) Au.signInWithRedirect(auth,p);
+      if(e.code=="auth/popup-blocked") toast("ポップアップがブロックされました。ブラウザの設定で許可してからもう一度押してください。");
+      else if(e.code=="auth/cancelled-popup-request");
       else if(e.code!="auth/popup-closed-by-user") toast("ログインできませんでした（"+(e.code||"エラー")+"）");
     }
   };
