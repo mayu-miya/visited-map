@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>行った場所の記録</title>
+<meta name="description" content="行ったことのある世界の国と日本の都道府県を、地図をタップして記録するアプリ。白地の地図で、行った場所は朱色、住んだ場所は濃い赤に塗られ、訪問数や地域ごとの達成率が表示される。白地図塗り、旅行記録、訪問国カウンター、都道府県制覇マップのようなもの。">
+<meta name="theme-color" content="#ef5a3c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="行った場所">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&family=Noto+Sans+JP:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1719);--ink:light-dark(#18201f,#e9efee);--mut:light-dark(#5d6866,#9aa8a6);
+--sea:light-dark(#d7ecef,#14262b);--land:light-dark(#e6e3dc,#2c3533);--edge:light-dark(#ffffff,#0f1719);
+--go:#ef5a3c;--live:light-dark(#a8201a,#ff9a7d);--line:light-dark(#e3e6e5,#25302f);--chip:light-dark(#f2f3f2,#1a2426)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif;font-weight:700}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{background:var(--go);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;justify-content:space-between;padding-top:22px;padding-bottom:18px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0}
+.sum{display:flex;gap:28px;flex-wrap:wrap}
+.sum div{line-height:1.15}.sum .big{font-size:clamp(30px,5vw,44px)}.sum small{font-size:14px;opacity:.9;display:block}
+nav{display:flex;gap:6px;padding:14px 0 10px;align-items:center;flex-wrap:wrap}
+nav a{font:600 16px "Noto Sans JP",sans-serif;padding:10px 18px;border-radius:99px;color:var(--ink);text-decoration:none;background:var(--chip);min-height:44px;display:inline-flex;align-items:center}
+nav a[aria-current=true]{background:var(--ink);color:var(--bg)}
+nav .sp{flex:1}
+.key{display:flex;gap:14px;font-size:14px;color:var(--mut);align-items:center}
+.key i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
+.mapbox{position:relative;background:var(--sea);border-radius:14px;overflow:hidden;touch-action:none;user-select:none}
+#wsvg{display:block;width:100%;aspect-ratio:2/1;max-height:68vh}#jsvg{display:block;width:100%;height:auto}
+@media(max-width:700px){#wsvg{aspect-ratio:4/5;max-height:64vh}.hint{font-size:13px}}
+#jsvg{max-height:78vh}
+path.a{fill:var(--land);stroke:var(--edge);stroke-width:.5;vector-effect:non-scaling-stroke;cursor:pointer;transition:fill .15s}
+path.s1{fill:var(--go)}path.s2{fill:var(--live)}
+@media(hover:hover){path.a:hover{fill:light-dark(#cfcac0,#3d4946)}path.s1:hover{fill:#f47459}path.s2:hover{fill:var(--live);opacity:.85}}
+path.sel{stroke:var(--ink);stroke-width:2}
+.zoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.zoom button{width:44px;height:44px;border-radius:10px;border:0;background:var(--bg);font-size:22px;box-shadow:0 1px 4px #0003}
+.tip{position:absolute;left:12px;top:12px;background:var(--bg);padding:6px 12px;border-radius:8px;font-size:14px;pointer-events:none;box-shadow:0 1px 4px #0002;display:none}
+.hint{font-size:14px;color:var(--mut);margin:8px 2px 0}
+section{padding:26px 0 8px}
+h2{font-size:24px;margin:0 0 12px;line-height:1.2}
+.bars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px 28px;margin-bottom:20px}
+.bar{display:grid;grid-template-columns:6.5em minmax(0,1fr) 4.5em;gap:10px;align-items:center;font-size:15px}
+.bar b{font-weight:600}.bar span{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.tr{height:12px;background:var(--chip);border-radius:99px;overflow:hidden;display:flex}
+.tr i{display:block;height:100%}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 14px;align-items:center}
+.tools input{font-size:16px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;flex:1 1 220px;max-width:360px}
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:8px 12px;border-radius:8px;min-height:38px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--bg);box-shadow:0 1px 3px #0002;font-weight:600}
+.grp{margin:0 0 18px}.grp h3{font-size:16px;margin:0 0 8px;color:var(--mut);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--bg);border-radius:99px;padding:8px 14px;min-height:40px;font-size:15px}
+.chips button.s1{background:var(--go);border-color:var(--go);color:#fff}
+.chips button.s2{background:var(--live);border-color:var(--live);color:light-dark(#fff,#2a0d08)}
+.chips button small{opacity:.8;margin-left:4px;font-size:12px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 10px 10px 18px;border-radius:12px;display:flex;gap:12px;align-items:center;box-shadow:0 4px 18px #0004;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 24px);z-index:5}
+.toast.on{opacity:1;pointer-events:auto}
+#tmsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast button{white-space:nowrap;border:0;background:var(--go);color:#fff;border-radius:8px;padding:8px 12px;min-height:40px}
+.acct{display:flex;align-items:center;gap:10px;margin-left:auto}
+.acct button{border:2px solid #fff;background:#fff;color:#c43a20;border-radius:99px;padding:8px 16px;min-height:44px;font-weight:600;display:inline-flex;gap:8px;align-items:center}
+.acct button.ghost{background:none;color:#fff}
+.acct img{width:36px;height:36px;border-radius:50%;border:2px solid #fff}
+.acct span{font-size:14px;max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;width:100%}
+footer{color:var(--mut);font-size:13px;padding:24px 0 40px;border-top:1px solid var(--line);margin-top:20px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+ <div class="top"><h1>行った場所の記録</h1>
+  <div class="acct" id="acct"><button id="login" hidden><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.5c-.5-1.4-.8-2.9-.8-4.5s.3-3.1.8-4.5l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.8-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>Googleでログイン</button>
+   <img id="avatar" alt="" hidden referrerpolicy="no-referrer"><span id="uname" hidden></span><button id="logout" class="ghost" hidden>ログアウト</button></div>
+ </div>
+ <div class="sum">
+  <div><span class="big" id="nW">0</span> <small>カ国・地域に行った</small></div>
+  <div><span class="big" id="nJ">0</span><span style="font-size:20px"> / 47</span> <small>都道府県に行った</small></div>
+ </div>
+</div></header>
+
+<main class="wrap">
+ <nav>
+  <a href="#world" id="tW">世界</a><a href="#japan" id="tJ">日本</a>
+  <span class="sp"></span>
+  <span class="key"><span><i style="background:var(--go)"></i>行った</span><span><i style="background:var(--live)"></i>住んだ</span></span>
+ </nav>
+
+ <div id="vW">
+  <div class="mapbox" id="wbox"><svg id="wsvg" viewBox="0 0 1000 500" aria-label="世界地図"></svg>
+   <div class="tip" id="wtip"></div>
+   <div class="zoom"><button id="zin" aria-label="拡大">＋</button><button id="zout" aria-label="縮小">－</button><button id="zre" aria-label="全体を表示" style="font-size:15px">全体</button></div>
+  </div>
+  <p class="hint">地図か下の一覧をタップ：行った → 住んだ → 未訪問 の順に切り替わります。指でなぞって移動、2本指や＋で拡大。</p>
+  <section>
+   <h2>地域ごとの達成率</h2>
+   <div class="bars" id="wbars"></div>
+   <h2>国・地域の一覧</h2>
+   <div class="tools">
+    <input id="q" type="search" placeholder="国名で検索（例：フランス）" aria-label="国名で検索">
+    <div class="seg" id="wf"><button data-f="all" aria-pressed="true">すべて</button><button data-f="done" aria-pressed="false">行った</button><button data-f="todo" aria-pressed="false">まだ</button></div>
+   </div>
+   <div id="wlist"></div>
+  </section>
+ </div>
+
+ <div id="vJ" hidden>
+  <div class="mapbox" id="jbox"><svg id="jsvg" aria-label="日本地図"></svg><div class="tip" id="jtip"></div></div>
+  <p class="hint">都道府県をタップ：行った → 住んだ → 未訪問 の順に切り替わります。</p>
+  <section>
+   <h2>地方ごとの達成率</h2>
+   <div class="bars" id="jbars"></div>
+   <h2>都道府県の一覧</h2>
+   <div id="jlist"></div>
+  </section>
+ </div>
+
+ <footer><span id="store">読み込み中…</span><br>地図：Natural Earth（world-atlas）、国土地理院 地球地図日本（jpn-atlas）。国の数は国連加盟国以外の地域も含みます。</footer>
+</main>
+
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo">元に戻す</button></div>
+
+<script src="firebase-config.js"></script>
+<script>
+{
+const PREF=["北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県","岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県","鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県","佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県"];
+const JREG=[["北海道",1,1],["東北",2,7],["関東",8,14],["中部",15,23],["近畿",24,30],["中国",31,35],["四国",36,39],["九州・沖縄",40,47]];
+const WREG=["アジア","ヨーロッパ","アフリカ","北中米","南米","オセアニア"];
+const SN=["未訪問","行った","住んだ"];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+
+let D=null, S={};          // S: key -> 1|2   keys: c_FR, p_13
+let fb={uid:null}, lsKey="visits-v1";
+const okKey=k=>/^(c_[A-Z]{2}|p_\d{1,2})$/.test(k);
+const readLocal=()=>{try{const o=JSON.parse(localStorage.getItem(lsKey)||"{}")||{};for(const k in o)if(!okKey(k)||!(o[k]==1||o[k]==2))delete o[k];return o}catch(e){return {}}};
+let wF="all", wQ="", undoFn=null, tT=0;
+
+const name=k=>k[0]=="p"?PREF[+k.slice(2)-1]:(D?.nm[k.slice(2)]||k);
+
+function save(k,v){
+  const prev=S[k]||0;
+  if(v) S[k]=v; else delete S[k];
+  paint();
+  if(fb.uid){
+    fb.F.setDoc(fb.ref,{v:{[k]:v?v:fb.F.deleteField()},t:fb.F.serverTimestamp()},{merge:true})
+      .catch(()=>store("保存できませんでした。通信状況を確認してください。"));
+  } else { try{localStorage.setItem(lsKey,JSON.stringify(S))}catch(e){} }
+  return prev;
+}
+function cycle(k){
+  const prev=S[k]||0, nx=(prev+1)%3;
+  save(k,nx);
+  toast(name(k)+"："+SN[nx],()=>save(k,prev));
+}
+function toast(m,u){
+  $("tmsg").textContent=m; undoFn=u; $("toast").classList.add("on");
+  clearTimeout(tT); tT=setTimeout(()=>$("toast").classList.remove("on"),3500);
+}
+$("undo").onclick=()=>{undoFn&&undoFn();undoFn=null;$("toast").classList.remove("on")};
+function store(t){$("store").textContent=t}
+
+/* ---------- render ---------- */
+function paint(){
+  if(!D) return;
+  for(const p of document.querySelectorAll("path.a")){
+    const s=S[p.dataset.k]||0; p.classList.toggle("s1",s==1); p.classList.toggle("s2",s==2);
+  }
+  const cs=Object.keys(S).filter(k=>k[0]=="c"), ps=Object.keys(S).filter(k=>k[0]=="p");
+  $("nW").textContent=cs.length; $("nJ").textContent=ps.length;
+  // world bars
+  $("wbars").innerHTML=WREG.map(r=>{
+    const all=D.list.filter(c=>c[2]==r), a=all.filter(c=>S["c_"+c[0]]==1).length, b=all.filter(c=>S["c_"+c[0]]==2).length;
+    return bar(r,a,b,all.length);
+  }).join("")+bar("国連加盟国",D.list.filter(c=>c[3]&&S["c_"+c[0]]==1).length,D.list.filter(c=>c[3]&&S["c_"+c[0]]==2).length,D.list.filter(c=>c[3]).length);
+  $("jbars").innerHTML=JREG.map(([r,f,t])=>{
+    let a=0,b=0; for(let i=f;i<=t;i++){const s=S["p_"+i];if(s==1)a++;if(s==2)b++}
+    return bar(r,a,b,t-f+1);
+  }).join("");
+  wlist(); jlist();
+}
+const bar=(n,a,b,t)=>`<div class="bar"><b>${n}</b><div class="tr"><i style="width:${b/t*100}%;background:var(--live)"></i><i style="width:${a/t*100}%;background:var(--go)"></i></div><span>${a+b} / ${t}</span></div>`;
+const chip=(k,label)=>{const s=S[k]||0;return `<button data-k="${k}" class="${s?"s"+s:""}" aria-pressed="${!!s}">${esc(label)}${s==2?"<small>住んだ</small>":""}</button>`};
+function wlist(){
+  const q=wQ.trim();
+  $("wlist").innerHTML=[...WREG,"南極"].map(r=>{
+    const items=D.list.filter(c=>c[2]==r&&(!q||c[1].includes(q)||c[0].toLowerCase()==q.toLowerCase())&&(wF=="all"||(wF=="done")==!!S["c_"+c[0]]));
+    return items.length?`<div class="grp"><h3>${r}（${items.length}）</h3><div class="chips">${items.map(c=>chip("c_"+c[0],c[1])).join("")}</div></div>`:"";
+  }).join("")||`<p class="hint">該当する国・地域はありません。</p>`;
+}
+function jlist(){
+  $("jlist").innerHTML=JREG.map(([r,f,t])=>{
+    let h=""; for(let i=f;i<=t;i++) h+=chip("p_"+i,PREF[i-1]);
+    return `<div class="grp"><h3>${r}</h3><div class="chips">${h}</div></div>`;
+  }).join("");
+}
+for(const id of ["wlist","jlist"]) $(id).addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(b)cycle(b.dataset.k)});
+$("q").addEventListener("input",e=>{wQ=e.target.value;wlist()});
+$("wf").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;wF=b.dataset.f;for(const x of $("wf").children)x.setAttribute("aria-pressed",x==b);wlist()});
+
+/* ---------- maps ---------- */
+function buildMaps(){
+  $("wsvg").innerHTML=`<g id="wg">${D.world.map(([k,p])=>`<path class="a" data-k="c_${k}" d="${p}"></path>`).join("")}</g>`;
+  // 沖縄県は左上の枠に移して表示（離島の多い東京都の遠い島々は枠外）
+  const js=$("jsvg"); js.setAttribute("viewBox","158 0 504 572");
+  js.innerHTML=`<rect x="162" y="14" width="244" height="124" rx="6" fill="none" stroke="var(--mut)" stroke-width=".8" stroke-dasharray="4 3"/>`+
+    D.pref.map(([id,p])=>`<path class="a" data-k="p_${+id}" d="${p}"${+id==47?' transform="translate(157,-512)"':''}></path>`).join("");
+  hookMap($("wbox"),$("wtip"),true); hookMap($("jbox"),$("jtip"),false);
+}
+// 表示枠の縦横比に合わせて見える範囲を決める（スマホでは縦長の枠で、拡大した状態から始まる）
+let vb={x:0,y:0,w:1000,h:500};
+const ratio=()=>{const s=$("wsvg");return s.clientWidth?s.clientHeight/s.clientWidth:.5};
+const maxW=()=>Math.min(1000,500/ratio());
+function setVB(){const s=$("wsvg");vb.w=Math.min(maxW(),Math.max(60,vb.w));vb.h=vb.w*ratio();vb.x=Math.min(1000-vb.w,Math.max(0,vb.x));vb.y=Math.min(500-vb.h,Math.max(0,vb.y));s.setAttribute("viewBox",`${vb.x} ${vb.y} ${vb.w} ${vb.h}`)}
+function zoomAt(f,cx=.5,cy=.5){const nw=Math.min(maxW(),Math.max(60,vb.w*f)),nh=nw*ratio();vb.x+=(vb.w-nw)*cx;vb.y+=(vb.h-nh)*cy;vb.w=nw;setVB()}
+function resetVB(){const w=maxW(),h=w*ratio();vb={x:w<1000?Math.max(0,Math.min(1000-w,770-w/2)):0,y:(500-h)/2,w,h};setVB()}
+$("zin").onclick=()=>zoomAt(.6);$("zout").onclick=()=>zoomAt(1/.6);$("zre").onclick=resetVB;
+let lastW=0;const wro=new ResizeObserver(()=>{const cw=$("wsvg").clientWidth;if(!cw)return;if(!lastW)resetVB();else setVB();lastW=cw});wro.observe($("wsvg"));
+function hookMap(box,tip,pan){
+  const svg=box.querySelector("svg"); const pts=new Map(); let moved=0, start=null, pinch=0;
+  box.addEventListener("pointermove",e=>{
+    if(e.pointerType=="mouse"){const p=e.target.closest("path.a");tip.style.display=p?"block":"none";if(p)tip.textContent=name(p.dataset.k)+(S[p.dataset.k]?"（"+SN[S[p.dataset.k]]+"）":"")}
+  });
+  box.addEventListener("pointerleave",()=>tip.style.display="none");
+  if(!pan){svg.addEventListener("click",e=>{const p=e.target.closest("path.a");if(p)cycle(p.dataset.k)});box.style.touchAction="auto";return}
+  svg.addEventListener("pointerdown",e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;start={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y};if(pts.size==2){const [a,b]=[...pts.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
+  svg.addEventListener("pointermove",e=>{
+    if(!pts.has(e.pointerId))return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const r=svg.getBoundingClientRect(), k=vb.w/r.width;
+    if(pts.size==2){const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch){zoomAt(pinch/d,((a.x+b.x)/2-r.left)/r.width,((a.y+b.y)/2-r.top)/r.height)}pinch=d;moved=99;return}
+    const dx=e.clientX-start.x, dy=e.clientY-start.y; if(Math.abs(dx)+Math.abs(dy)>6){moved=1;svg.setPointerCapture(e.pointerId)}
+    if(moved){vb.x=start.vx-dx*k;vb.y=start.vy-dy*k;setVB()}
+  });
+  const up=e=>{
+    const was=pts.size; pts.delete(e.pointerId); if(pts.size<2)pinch=0;
+    if(was==1&&!moved&&e.type=="pointerup"){const p=document.elementFromPoint(e.clientX,e.clientY)?.closest("path.a");if(p)cycle(p.dataset.k)}
+    if(pts.size==1){const [a]=[...pts.values()];start={x:a.x,y:a.y,vx:vb.x,vy:vb.y}}
+  };
+  svg.addEventListener("pointerup",up);svg.addEventListener("pointercancel",up);
+  svg.addEventListener("wheel",e=>{e.preventDefault();const r=svg.getBoundingClientRect();zoomAt(e.deltaY>0?1.2:1/1.2,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height)},{passive:false});
+}
+
+/* ---------- tabs ---------- */
+function route(){
+  const j=location.hash=="#japan";
+  $("vW").hidden=j;$("vJ").hidden=!j;
+  $("tW").setAttribute("aria-current",!j);$("tJ").setAttribute("aria-current",j);
+}
+addEventListener("hashchange",route);route();
+
+/* ---------- load ---------- */
+S=readLocal();
+fetch("data.json").then(r=>r.json()).then(d=>{
+  d.nm={};d.list.forEach(c=>d.nm[c[0]]=c[1]);D=d;buildMaps();paint();
+}).catch(()=>store("地図データを読み込めませんでした。ページを開き直してください。"));
+
+initFirebase();
+
+/* ---------- Googleログイン（Firebase） ---------- */
+async function initFirebase(){
+  const cfg=window.FIREBASE_CONFIG;
+  if(!cfg||!cfg.apiKey||/ここに/.test(cfg.apiKey)){store("ログイン機能はまだ設定されていません。今はこの端末のブラウザに保存しています。");return}
+  store("この端末のブラウザに保存しています。Googleでログインすると、どの端末からでも同じ記録が見られます。");
+  const V="13.4.0", base="https://www.gstatic.com/firebasejs/"+V+"/";
+  let A,Au,F;
+  try{[A,Au,F]=await Promise.all(["firebase-app.js","firebase-auth.js","firebase-firestore.js"].map(f=>import(base+f)))}
+  catch(e){store("ログイン機能を読み込めませんでした。この端末のブラウザに保存しています。");return}
+  const app=A.initializeApp(cfg), auth=Au.getAuth(app);
+  let db; try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})})}catch(e){db=F.getFirestore(app)}
+  fb.F=F;
+  const L=$("login"),O=$("logout"),av=$("avatar"),un=$("uname");
+  L.hidden=false;
+  L.onclick=async()=>{
+    const p=new Au.GoogleAuthProvider();
+    try{await Au.signInWithPopup(auth,p)}
+    catch(e){
+      if(["auth/popup-blocked","auth/operation-not-supported-in-this-environment","auth/cancelled-popup-request"].includes(e.code)) Au.signInWithRedirect(auth,p);
+      else if(e.code!="auth/popup-closed-by-user") toast("ログインできませんでした（"+(e.code||"エラー")+"）");
+    }
+  };
+  O.onclick=()=>Au.signOut(auth);
+  Au.getRedirectResult(auth).catch(()=>{});
+  let unsub=null;
+  Au.onAuthStateChanged(auth,u=>{
+    unsub&&unsub(); unsub=null;
+    L.hidden=!!u; O.hidden=un.hidden=!u; av.hidden=!(u&&u.photoURL);
+    if(!u){
+      fb.uid=null; fb.ref=null; S=readLocal(); paint();
+      store("ログアウト中です。この端末のブラウザに保存しています。Googleでログインすると、どの端末からでも同じ記録が見られます。");
+      return;
+    }
+    un.textContent=u.displayName||u.email||""; if(u.photoURL)av.src=u.photoURL;
+    fb.uid=u.uid; fb.ref=F.doc(db,"users",u.uid);
+    store("読み込み中…");
+    let merged=false;
+    unsub=F.onSnapshot(fb.ref,{includeMetadataChanges:true},snap=>{
+      const v={...((snap.exists()&&snap.data().v)||{})}; for(const k in v) if(!okKey(k)||!(v[k]==1||v[k]==2)) delete v[k];
+      if(!merged&&!snap.metadata.fromCache){
+        merged=true;
+        // ログイン前にこの端末で付けた記録を、アカウント側にない分だけ移す
+        const loc=readLocal(), add={};
+        for(const k in loc) if(!v[k]){v[k]=loc[k];add[k]=loc[k]}
+        if(Object.keys(add).length) F.setDoc(fb.ref,{v:add,t:F.serverTimestamp()},{merge:true}).then(()=>{try{localStorage.removeItem(lsKey)}catch(e){}}).catch(()=>{});
+        else try{localStorage.removeItem(lsKey)}catch(e){}
+      }
+      S=v; paint();
+      store(snap.metadata.fromCache?"オフラインです。つながったら自動で同期します。":"Googleアカウント（"+(u.email||"")+"）に保存しています。自分だけが見られます。");
+    },e=>store("記録を読み込めませんでした（"+(e.code||"エラー")+"）。"));
+  });
+}
+}
+</script>
+</body>
+</html>
