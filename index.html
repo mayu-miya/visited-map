@@ -84,6 +84,12 @@ header .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;width:100%}
 #shS button[aria-pressed=true][data-v="1"]{background:var(--go);color:#fff}#shS button[aria-pressed=true][data-v="2"]{background:var(--live);color:light-dark(#fff,#2a0d08)}
 #rsvg{display:block;width:100%;height:auto;max-height:52vh}
 #rlist{margin-top:12px}
+.memo{display:grid;gap:6px;margin:4px 0 14px;max-width:560px}
+.memo label{font-size:14px;font-weight:600;color:var(--mut);margin-top:4px}
+.memo select,.memo textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+.memo select{max-width:12em}.memo textarea{resize:vertical;line-height:1.5}
+.memo .hint{margin:0;min-height:1.4em}
+.chips button .y{opacity:.8;margin-left:5px;font-size:12px}
 .chips button .n{opacity:.75;margin-left:5px;font-size:12px}
 footer{color:var(--mut);font-size:13px;padding:24px 0 40px;border-top:1px solid var(--line);margin-top:20px}
 [hidden]{display:none!important}
@@ -114,7 +120,7 @@ footer{color:var(--mut);font-size:13px;padding:24px 0 40px;border-top:1px solid 
    <div class="tip" id="wtip"></div>
    <div class="zoom"><button id="zin" aria-label="拡大">＋</button><button id="zout" aria-label="縮小">－</button><button id="zre" aria-label="全体を表示" style="font-size:15px">全体</button></div>
   </div>
-  <p class="hint">国をタップすると、その国の州・地域ごとに記録できます（州・地域のデータがない国は、タップで 行った → 住んだ → 未訪問 と切り替わります）。指でなぞって移動、2本指や＋で拡大。</p>
+  <p class="hint">国をタップすると記録画面が開きます。行った・住んだ、初めて行った年、メモ、州・地域ごとの記録ができます。指でなぞって移動、2本指や＋で拡大。</p>
   <section>
    <h2>地域ごとの達成率</h2>
    <div class="bars" id="wbars"></div>
@@ -129,7 +135,7 @@ footer{color:var(--mut);font-size:13px;padding:24px 0 40px;border-top:1px solid 
 
  <div id="vJ" hidden>
   <div class="mapbox" id="jbox"><svg id="jsvg" aria-label="日本地図"></svg><div class="tip" id="jtip"></div></div>
-  <p class="hint">都道府県をタップ：行った → 住んだ → 未訪問 の順に切り替わります。</p>
+  <p class="hint">都道府県をタップすると記録画面が開きます。行った・住んだ、初めて行った年、メモを記録できます。</p>
   <section>
    <h2>地方ごとの達成率</h2>
    <div class="bars" id="jbars"></div>
@@ -145,10 +151,19 @@ footer{color:var(--mut);font-size:13px;padding:24px 0 40px;border-top:1px solid 
  <div class="sheetin">
   <div class="shhead"><h2 id="shT"></h2><button id="shX" aria-label="閉じる">×</button></div>
   <div class="seg" id="shS"><button data-v="0">未訪問</button><button data-v="1">行った</button><button data-v="2">住んだ</button></div>
+  <div class="memo">
+   <label for="shY">初めて行った年</label>
+   <select id="shY"></select>
+   <label for="shM">メモ</label>
+   <textarea id="shM" rows="3" maxlength="1000" placeholder="思い出、行った場所、一緒に行った人など"></textarea>
+   <p class="hint" id="shSaved" aria-live="polite"></p>
+  </div>
+  <div id="rpart">
   <p class="hint" id="shN"></p>
   <div class="mapbox" id="rbox" style="touch-action:auto"><svg id="rsvg" aria-label="州・地域の地図"></svg></div>
   <p class="hint">州・地域をタップ：行った → 住んだ → 未訪問。州・地域に印を付けると、国も「行った」になります。</p>
   <div class="chips" id="rlist"></div>
+  </div>
  </div>
 </div>
 <div class="toast" id="toast" role="status"><span id="tmsg"></span><button id="undo">元に戻す</button></div>
@@ -170,7 +185,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 let D=null, S={};          // S: key -> 1|2   keys: c_FR, p_13
 let fb={uid:null}, lsKey="visits-v1";
 const okKey=k=>/^(c_[A-Z]{2}|p_\d{1,2}|r_[A-Z]{2}_[A-Za-z0-9-]{3,20})$/.test(k);
-let RIDX={}, RC={}, RN={}, cur=null;   // 州・地域：国ごとの件数、読み込んだデータ、名前、開いている国
+let RIDX={}, RC={}, RN={}, cur=null;   // 州・地域：国ごとの件数、読み込んだデータ、名前／cur：記録画面で開いている場所のキー（c_FR、p_13）
+let M={}, mKey="visits-memo-v1";       // M: キー -> {y:初めて行った年, n:メモ}
+const readLocalM=()=>{try{const o=JSON.parse(localStorage.getItem(mKey)||"{}")||{};return cleanM(o)}catch(e){return {}}};
+function cleanM(o){const r={};for(const k in o){if(!/^(c_[A-Z]{2}|p_\d{1,2})$/.test(k))continue;const x=o[k]||{},y=+x.y,n=typeof x.n=="string"?x.n.slice(0,1000):"";if((y>=1900&&y<=2100)||n)r[k]={y:(y>=1900&&y<=2100)?y:0,n}}return r}
 const readLocal=()=>{try{const o=JSON.parse(localStorage.getItem(lsKey)||"{}")||{};for(const k in o)if(!okKey(k)||!(o[k]==1||o[k]==2))delete o[k];return o}catch(e){return {}}};
 let wF="all", wQ="", undoFn=null, tT=0;
 
@@ -197,35 +215,59 @@ function cycleR(k){
   const auto=nx&&!cprev; if(auto) save(ck,1);
   toast(name(k)+"："+SN[nx]+(auto?"（"+name(ck)+"も行ったに）":""),()=>{save(k,prev);if(auto)save(ck,0)});
 }
-function tapCountry(k){const cc=k.slice(2); if(RIDX[cc]&&cc!="JP") openSheet(cc); else cycle(k)}
-async function openSheet(cc){
-  cur=cc; $("shT").textContent=name("c_"+cc); $("rsvg").innerHTML=""; $("rlist").innerHTML=""; $("shN").textContent="読み込み中…";
+function tapCountry(k){openSheet(k)}
+async function openSheet(k){
+  flushMemo(); cur=k; const cc=k[0]=="c"?k.slice(2):null, hasR=cc&&cc!="JP"&&RIDX[cc];
+  $("shT").textContent=name(k); $("rsvg").innerHTML=""; $("rlist").innerHTML=""; $("shN").textContent="読み込み中…";
+  $("rpart").hidden=!hasR; const m=M[k]||{}; $("shY").value=m.y?String(m.y):""; $("shM").value=m.n||""; $("shSaved").textContent="";
   $("sheet").hidden=false; document.body.style.overflow="hidden"; paintSheet(); $("shX").focus();
+  if(!hasR) return;
   try{
     if(!RC[cc]){const r=await fetch("regions/"+cc+".json");if(!r.ok)throw 0;RC[cc]=await r.json();for(const [g,n] of RC[cc].r)RN["r_"+cc+"_"+g]=n}
-    if(cur!=cc) return;
+    if(cur!=k) return;
     const d=RC[cc], sv=$("rsvg"); sv.setAttribute("viewBox","0 0 "+d.w+" "+d.h);
     sv.innerHTML=d.r.map(([g,,p])=>`<path class="a" data-k="r_${cc}_${esc(g)}" d="${p}"><title>${esc(RN["r_"+cc+"_"+g])}</title></path>`).join("");
     paint();
   }catch(e){$("shN").textContent="州・地域のデータを読み込めませんでした。"}
 }
-function closeSheet(){$("sheet").hidden=true;cur=null;document.body.style.overflow=""}
+function closeSheet(){flushMemo();$("sheet").hidden=true;cur=null;document.body.style.overflow=""}
 $("shX").onclick=closeSheet;
 $("sheet").addEventListener("click",e=>{if(e.target.id=="sheet")closeSheet()});
 addEventListener("keydown",e=>{if(e.key=="Escape"&&cur)closeSheet()});
-$("shS").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!cur)return;const k="c_"+cur,prev=S[k]||0,v=+b.dataset.v;if(v==prev)return;save(k,v);toast(name(k)+"："+SN[v],()=>save(k,prev))});
+$("shS").addEventListener("click",e=>{const b=e.target.closest("button");if(!b||!cur)return;const k=cur,prev=S[k]||0,v=+b.dataset.v;if(v==prev)return;save(k,v);toast(name(k)+"："+SN[v],()=>save(k,prev))});
 $("rsvg").addEventListener("click",e=>{const p=e.target.closest("path.a");if(p)cycleR(p.dataset.k)});
 $("rlist").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(b)cycleR(b.dataset.k)});
 const rcount=cc=>{let n=0;const pre="r_"+cc+"_";for(const k in S)if(k.startsWith(pre))n++;return n};
 function paintSheet(){
   if(!cur) return;
-  const s=S["c_"+cur]||0; for(const b of $("shS").children) b.setAttribute("aria-pressed",+b.dataset.v==s);
-  const d=RC[cur]; if(!d) return;
-  $("shN").textContent="州・地域："+rcount(cur)+" / "+d.r.length+" に行った";
-  $("rlist").innerHTML=d.r.map(([g,n])=>chip("r_"+cur+"_"+g,n)).join("");
+  const s=S[cur]||0; for(const b of $("shS").children) b.setAttribute("aria-pressed",+b.dataset.v==s);
+  // 他の端末で書き換わったメモを反映（入力中の欄は触らない）
+  const m=M[cur]||{}; if(document.activeElement!=$("shY")&&!memoT) $("shY").value=m.y?String(m.y):""; if(document.activeElement!=$("shM")&&!memoT) $("shM").value=m.n||"";
+  const cc=cur[0]=="c"?cur.slice(2):null, d=cc&&RC[cc]; if(!d||$("rpart").hidden) return;
+  $("shN").textContent="州・地域："+rcount(cc)+" / "+d.r.length+" に行った";
+  $("rlist").innerHTML=d.r.map(([g,n])=>chip("r_"+cc+"_"+g,n)).join("");
 }
+{const y0=new Date().getFullYear();let h='<option value="">未入力</option>';for(let y=y0;y>=1930;y--)h+=`<option value="${y}">${y}年</option>`;$("shY").innerHTML=h}
+let memoT=0;
+function saveMemo(k,y,n){
+  if(y||n) M[k]={y,n}; else delete M[k];
+  paint();
+  if(fb.uid){
+    fb.F.setDoc(fb.ref,{m:{[k]:(y||n)?{y,n}:fb.F.deleteField()},t:fb.F.serverTimestamp()},{merge:true})
+      .then(()=>{if(cur==k)$("shSaved").textContent="保存しました"}).catch(()=>{$("shSaved").textContent="保存できませんでした。通信状況を確認してください。"});
+  } else { try{localStorage.setItem(mKey,JSON.stringify(M));if(cur==k)$("shSaved").textContent="この端末に保存しました"}catch(e){} }
+}
+function flushMemo(){
+  if(!cur) return; clearTimeout(memoT); memoT=0;
+  const y=+$("shY").value||0, n=$("shM").value.slice(0,1000), m=M[cur]||{};
+  if((m.y||0)!=y||(m.n||"")!=n) saveMemo(cur,y,n);
+}
+$("shY").addEventListener("change",()=>{flushMemo();if(+$("shY").value&&cur&&!S[cur]){save(cur,1);toast(name(cur)+"：行った")}});
+$("shM").addEventListener("input",()=>{$("shSaved").textContent="入力中…";clearTimeout(memoT);memoT=setTimeout(flushMemo,900)});
+$("shM").addEventListener("blur",flushMemo);
+addEventListener("pagehide",flushMemo);
 function toast(m,u){
-  $("tmsg").textContent=m; undoFn=u; $("toast").classList.add("on");
+  $("tmsg").textContent=m; undoFn=u; $("undo").hidden=!u; $("toast").classList.add("on");
   clearTimeout(tT); tT=setTimeout(()=>$("toast").classList.remove("on"),3500);
 }
 $("undo").onclick=()=>{undoFn&&undoFn();undoFn=null;$("toast").classList.remove("on")};
@@ -251,7 +293,7 @@ function paint(){
   wlist(); jlist(); paintSheet();
 }
 const bar=(n,a,b,t)=>`<div class="bar"><b>${n}</b><div class="tr"><i style="width:${b/t*100}%;background:var(--live)"></i><i style="width:${a/t*100}%;background:var(--go)"></i></div><span>${a+b} / ${t}</span></div>`;
-const chip=(k,label,extra="")=>{const s=S[k]||0;return `<button data-k="${esc(k)}" class="${s?"s"+s:""}" aria-pressed="${!!s}">${esc(label)}${s==2?"<small>住んだ</small>":""}${extra}</button>`};
+const chip=(k,label,extra="")=>{const s=S[k]||0,y=M[k]?.y;return `<button data-k="${esc(k)}" class="${s?"s"+s:""}" aria-pressed="${!!s}">${esc(label)}${s==2?"<small>住んだ</small>":""}${y?`<span class="y">${y}</span>`:""}${extra}</button>`};
 function wlist(){
   const q=wQ.trim();
   $("wlist").innerHTML=[...WREG,"南極"].map(r=>{
@@ -266,7 +308,7 @@ function jlist(){
   }).join("");
 }
 $("wlist").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(b)tapCountry(b.dataset.k)});
-$("jlist").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(b)cycle(b.dataset.k)});
+$("jlist").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(b)openSheet(b.dataset.k)});
 $("q").addEventListener("input",e=>{wQ=e.target.value;wlist()});
 $("wf").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;wF=b.dataset.f;for(const x of $("wf").children)x.setAttribute("aria-pressed",x==b);wlist()});
 
@@ -294,7 +336,7 @@ function hookMap(box,tip,pan){
     if(e.pointerType=="mouse"){const p=e.target.closest("path.a");tip.style.display=p?"block":"none";if(p)tip.textContent=name(p.dataset.k)+(S[p.dataset.k]?"（"+SN[S[p.dataset.k]]+"）":"")}
   });
   box.addEventListener("pointerleave",()=>tip.style.display="none");
-  if(!pan){svg.addEventListener("click",e=>{const p=e.target.closest("path.a");if(p)cycle(p.dataset.k)});box.style.touchAction="auto";return}
+  if(!pan){svg.addEventListener("click",e=>{const p=e.target.closest("path.a");if(p)openSheet(p.dataset.k)});box.style.touchAction="auto";return}
   svg.addEventListener("pointerdown",e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;start={x:e.clientX,y:e.clientY,vx:vb.x,vy:vb.y};if(pts.size==2){const [a,b]=[...pts.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
   svg.addEventListener("pointermove",e=>{
     if(!pts.has(e.pointerId))return; pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -321,7 +363,7 @@ function route(){
 addEventListener("hashchange",route);route();
 
 /* ---------- load ---------- */
-S=readLocal();
+S=readLocal(); M=readLocalM();
 fetch("regions/index.json").then(r=>r.json()).then(x=>{RIDX=x;D&&paint()}).catch(()=>{});
 fetch("data.json").then(r=>r.json()).then(d=>{
   d.nm={};d.list.forEach(c=>d.nm[c[0]]=c[1]);D=d;buildMaps();paint();
@@ -362,7 +404,7 @@ async function initFirebase(){
     unsub&&unsub(); unsub=null;
     L.hidden=!!u; O.hidden=un.hidden=!u; av.hidden=!(u&&u.photoURL);
     if(!u){
-      fb.uid=null; fb.ref=null; S=readLocal(); paint();
+      fb.uid=null; fb.ref=null; S=readLocal(); M=readLocalM(); paint();
       store("ログアウト中です。この端末のブラウザに保存しています。Googleでログインすると、どの端末からでも同じ記録が見られます。");
       return;
     }
@@ -372,6 +414,7 @@ async function initFirebase(){
     let merged=false;
     unsub=F.onSnapshot(fb.ref,{includeMetadataChanges:true},snap=>{
       const v={...((snap.exists()&&snap.data().v)||{})}; for(const k in v) if(!okKey(k)||!(v[k]==1||v[k]==2)) delete v[k];
+      const mm=cleanM((snap.exists()&&snap.data().m)||{});
       if(!merged&&!snap.metadata.fromCache){
         merged=true;
         // ログイン前にこの端末で付けた記録を、アカウント側にない分だけ移す
@@ -379,8 +422,12 @@ async function initFirebase(){
         for(const k in loc) if(!v[k]){v[k]=loc[k];add[k]=loc[k]}
         if(Object.keys(add).length) F.setDoc(fb.ref,{v:add,t:F.serverTimestamp()},{merge:true}).then(()=>{try{localStorage.removeItem(lsKey)}catch(e){}}).catch(()=>{});
         else try{localStorage.removeItem(lsKey)}catch(e){}
+        const lm=readLocalM(), addm={};
+        for(const k in lm) if(!mm[k]){mm[k]=lm[k];addm[k]=lm[k]}
+        if(Object.keys(addm).length) F.setDoc(fb.ref,{m:addm,t:F.serverTimestamp()},{merge:true}).then(()=>{try{localStorage.removeItem(mKey)}catch(e){}}).catch(()=>{});
+        else try{localStorage.removeItem(mKey)}catch(e){}
       }
-      S=v; paint();
+      S=v; M=mm; paint();
       store(snap.metadata.fromCache?"オフラインです。つながったら自動で同期します。":"Googleアカウント（"+(u.email||"")+"）に保存しています。自分だけが見られます。");
     },e=>store("記録を読み込めませんでした（"+(e.code||"エラー")+"）。"));
   });
