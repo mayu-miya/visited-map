@@ -53,6 +53,6 @@ Googleでログインすると、記録がクラウド（Firebase）に保存さ
 - 一度読み込めば、電波のない場所でも記録でき、つながったときに自動で同期します
 
 ## 使っているもの
-- 地図：Natural Earth（world-atlas）、国土地理院 地球地図日本（jpn-atlas）
+- 地図：Natural Earth（world-atlas、州・地域は Admin 1 – States, Provinces）、国土地理院 地球地図日本（jpn-atlas）
 - 国名（日本語）：world-countries
 - ログイン・保存：Firebase Authentication / Cloud Firestore（Firebase JS SDK 13.4.0）
